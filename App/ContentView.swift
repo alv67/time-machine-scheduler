@@ -4,7 +4,9 @@ import SwiftUI
 private let historyFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.locale = .current
-    formatter.dateStyle = .medium
+    // Forma breve: nella lista a colonne fisse la data deve stare in ~150 pt
+    // anche in inglese ("Nov 30, 2026 at 3:03 AM" non ci sta).
+    formatter.dateStyle = .short
     formatter.timeStyle = .short
     return formatter
 }()
