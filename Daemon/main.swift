@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreServices
 import Foundation
 import IOKit.pwr_mgt
 
@@ -220,6 +221,32 @@ if CommandLine.arguments.contains("--session-state") {
     let locked = (session["CGSSessionScreenIsLocked"] as? Bool)
         ?? ((session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false)
     print("onconsole=\(onConsole ? 1 : 0) locked=\(locked ? 1 : 0)")
+    exit(0)
+}
+
+// `--stream-events`: trasmette su stdout i percorsi dei file modificati sul volume dati
+// da adesso in poi (FSEvents live, percorsi completi). Lo avvia il job all'inizio del
+// run e lo ferma alla fine: è la lista dei file che il backup ha preso. Il replay
+// storico non serve: `FSEventsGetLastEventIdForDeviceBeforeTime` restituisce 0 su
+// questa macOS e riprodurrebbe l'intera storia.
+if CommandLine.arguments.contains("--stream-events") {
+    let volume = "/System/Volumes/Data"
+    var context = FSEventStreamContext()
+    let callback: FSEventStreamCallback = { _, _, count, paths, _, _ in
+        let array = unsafeBitCast(paths, to: NSArray.self) as! [String]
+        var output = ""
+        for path in array.prefix(count) { output += "/System/Volumes/Data" + path + "\n" }
+        FileHandle.standardOutput.write(output.data(using: .utf8)!)
+    }
+    if let stream = FSEventStreamCreate(
+        nil, callback, &context, [volume] as CFArray,
+        FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3,
+        UInt32(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagFileEvents)
+    ) {
+        FSEventStreamScheduleWithRunLoop(stream, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+        FSEventStreamStart(stream)
+        CFRunLoopRun()
+    }
     exit(0)
 }
 

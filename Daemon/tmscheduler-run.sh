@@ -356,13 +356,10 @@ attempt_backup() {
     success_from=$((start - 120))
     COPIED_BYTES=""
     COPIED_FILES=""
-    # Dettaglio dei file: fs_usage in modalità pathname segue backupd e registra i
-    # percorsi che legge dallo snapshot del run. Tetto a 50 MB. Se non parte, o non
-    # registra niente, il backup prosegue comunque.
+    # Dettaglio file: il demone trasmette gli eventi FSEvents del run (percorsi completi).
     local capture="$DETAILS/.capture-$$.log" fsu=""
     /bin/mkdir -p "$DETAILS"
-    /usr/bin/fs_usage -w -f pathname backupd 2>/dev/null \
-        | /usr/bin/head -c 52428800 > "$capture" &
+    /usr/local/bin/tmscheduler-daemon --stream-events > "$capture" 2>/dev/null &
     fsu=$!
     # Il successo si riconosce mentre il run è in corso, appena il backup compare: alla
     # fine la destinazione viene smontata e le letture non sono più affidabili.
@@ -409,34 +406,44 @@ attempt_backup() {
         wait "$fsu" 2>/dev/null
     fi
     if [ -s "$capture" ]; then
-        build_details "$DETAIL_ID" "$capture" || log "detail: no readable files in the capture"
+        if build_details "$DETAIL_ID" "$capture"; then
+            /bin/rm -f "$capture"
+        else
+            /bin/mv -f "$capture" "$DETAILS/.failed.log"
+            log "detail: no files matched, capture kept for inspection"
+        fi
     else
-        log "detail: capture empty, run unaffected"
+        log "detail: no events from the stream, run unaffected"
     fi
-    /bin/rm -f "$capture"
     BEFORE="$before"
     SUCCESS_FROM="$success_from"
     DURATION=$(( $(/bin/date +%s) - start ))
 }
 
-# Dal log di fs_usage (modalità pathname) estrae i file letti dallo snapshot del run e
-# ne prende le dimensioni dal filesystem. Tetto: le 5000 voci più grandi.
+# Dagli eventi FSEvents (percorsi assoluti, uno per riga) costruisce l'elenco dei file
+# della notte con le dimensioni, escludendo ciò che il run ha saltato. Tetto: le 5000
+# voci più grandi.
 build_details() { # <run id> <capture> → 0 se qualcosa è stato scritto
-    local id="$1" tmp="$DETAILS/.$1.tmp" p info
+    local id="$1" tmp="$DETAILS/.$1.tmp" p e info skip
+    local -a excl=()
     /bin/mkdir -p "$DETAILS"
-    /usr/bin/sed -n \
-        -e 's/[[:space:]]*$//' \
-        -e 's#^.*com\.apple\.TimeMachine\.localsnapshots/Backups\.backupdb/[^/]*/[0-9][0-9-]*/Data/\(.*\)$#\1#p' \
-        "$2" \
-        | /usr/bin/sort -u > "$tmp.paths"
+    if [ -f "$TEMP_EXCL" ]; then
+        while IFS= read -r e; do [ -n "$e" ] && excl+=("$e"); done < "$TEMP_EXCL"
+    fi
+    while IFS= read -r e; do [ -n "$e" ] && excl+=("$e"); done < <(skip_paths)
+    /usr/bin/sed -e 's#^/System/Volumes/Data##' "$2" | /usr/bin/sort -u > "$tmp.paths"
     [ -s "$tmp.paths" ] || { /bin/rm -f "$tmp.paths"; return 1; }
     : > "$tmp"
     while IFS= read -r p; do
-        info="$(/usr/bin/stat -f '%z %HT' "/$p" 2>/dev/null)" || continue
-        # Solo file regolari: le cartelle aperte dal copiatore non sono contenuto.
-        set -- $info
-        [ "${2:-}" = "Regular" ] || continue
-        /usr/bin/printf '%s\t%s\n' "$1" "/$p" >> "$tmp"
+        # Solo file regolari: le cartelle non sono contenuto.
+        [ -f "$p" ] || continue
+        info="$(/usr/bin/stat -f '%z' "$p" 2>/dev/null)" || continue
+        skip=""
+        for e in "${excl[@]}"; do
+            case "$p/" in "$e"/*) skip=1; break ;; esac
+        done
+        [ -n "$skip" ] && continue
+        /usr/bin/printf '%s\t%s\n' "$info" "$p" >> "$tmp"
     done < "$tmp.paths"
     /bin/rm -f "$tmp.paths"
     [ -s "$tmp" ] || { /bin/rm -f "$tmp"; return 1; }
