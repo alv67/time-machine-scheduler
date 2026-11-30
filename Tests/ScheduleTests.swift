@@ -95,6 +95,13 @@ struct ScheduleTests {
         assert(ScheduleLogic.parseEndLine(failedLine)?.limited == 0)
         assert(ScheduleLogic.parseEndLine("2026-11-30 03:00:06 session: locked") == nil)
 
+        // una riga "end:" dello stesso run già archiviato non è un secondo run
+        let runStart = date(2026, 11, 30, 17, 21)
+        assert(ScheduleLogic.logEnd(runStart.addingTimeInterval(208), belongsToRunStartingAt: runStart, duration: 208))
+        assert(ScheduleLogic.logEnd(runStart.addingTimeInterval(-30), belongsToRunStartingAt: runStart, duration: nil))
+        assert(!ScheduleLogic.logEnd(runStart.addingTimeInterval(3600), belongsToRunStartingAt: runStart, duration: 208))
+        assert(!ScheduleLogic.logEnd(runStart.addingTimeInterval(-120), belongsToRunStartingAt: runStart, duration: 208))
+
         // albero dei file: le cartelle valgono la somma dei figli, ordine per dimensione
         let tree = FileTree.build(from: [
             (bytes: 100, path: "/Users/a/Library/x.db"),

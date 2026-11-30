@@ -160,6 +160,14 @@ enum ScheduleLogic {
         now.timeIntervalSince(slot) >= grace
     }
 
+    /// Vero se una riga "end:" del log appartiene a un run già archiviato in
+    /// runs.jsonl: il log segna la fine, l'archivio l'inizio, quindi il confronto è
+    /// sulla finestra temporale del run e non sulla data esatta.
+    static func logEnd(_ end: Date, belongsToRunStartingAt start: Date, duration: Int?) -> Bool {
+        let span = TimeInterval(duration ?? 0) + 600
+        return end >= start.addingTimeInterval(-60) && end <= start.addingTimeInterval(span)
+    }
+
     /// Riga "end:" del log del job → data, esito, durata e numero di esclusioni.
     /// Usata per la cronologia delle notti precedenti all'archivio runs.jsonl.
     static func parseEndLine(_ line: String) -> (stamp: String, result: String, seconds: Int, limited: Int)? {

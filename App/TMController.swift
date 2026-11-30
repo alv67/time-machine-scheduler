@@ -106,11 +106,13 @@ enum TMController {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var records: [Date: RunRecord] = [:]
+        var archived: [RunRecord] = []
         if let text = try? String(contentsOfFile: Paths.runs, encoding: .utf8) {
             for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
                 if let data = line.data(using: .utf8),
                    let record = try? decoder.decode(RunRecord.self, from: data) {
                     records[record.date] = record
+                    archived.append(record)
                 }
             }
         }
@@ -126,6 +128,11 @@ enum TMController {
                 guard let parsed = ScheduleLogic.parseEndLine(String(line)),
                       let date = stampFormatter.date(from: parsed.stamp),
                       records[date] == nil else { continue }
+                // Il log segna la fine del run: se c'è già il record d'archivio (che
+                // segna l'inizio), questa riga è lo stesso run e non un secondo.
+                if archived.contains(where: {
+                    ScheduleLogic.logEnd(date, belongsToRunStartingAt: $0.date, duration: $0.durationSeconds)
+                }) { continue }
                 records[date] = RunRecord(
                     date: date,
                     result: parsed.result,
