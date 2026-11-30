@@ -1,36 +1,34 @@
-# Time Machine Scheduler 0.2.0
+# Time Machine Scheduler 0.3.0
 
-Nightly backups that survive a locked screen. The headline scenario — lock the
-Mac, let it sleep, it wakes for the scheduled time and publishes — is verified
-end to end on macOS 27.2 with the device locked.
+## Highlights since 0.2.0
 
-## Highlights since 0.1.0
+- **Backup history**: a new window lists the nights with the result, the
+  duration, the bytes and files Time Machine itself reported copying, and the
+  paths skipped by the learned exclusions.
+- **The files of each night** (from this version on): the copied files with
+  their sizes, in a collapsible tree — the root shows the total, every folder
+  its aggregated size, sorted by weight. Captured from FSEvents during the run
+  and kept for the last 30 nights.
+- **Main window**: the raw log is replaced by the last five runs with just the
+  result (complete, completed with excluded paths, not successful). The full
+  log stays one click away.
+- **History window**: non-modal and resizable, nights on the left, details and
+  the file tree on the right.
+- **Documentation**: the Time Machine pane can show a stale latest backup —
+  explained in the README, with the reason (the ledger is updated only through
+  Time Machine's own scheduler).
 
-- **Swift daemon** replaces the shell job: it holds a power assertion, arms a
-  `pmset` wake two minutes before the scheduled time, skips the run when nobody
-  is logged in, and logs missed runs when the Mac slept through them.
-- **Honest outcomes**: `tmutil startbackup --block` exits 0 even when the backup
-  fails, so the result is decided by what the destination really contains,
-  detected while the run is still going.
-- **Standby support**: with "Prevent the Mac from going to sleep" off, the
-  daemon holds a power assertion only in the armed-wake window, because a
-  DarkWake goes back to sleep in under a minute; and a Mac that wakes still
-  inside the due window runs its backup instead of being reported missed.
-- **Learned exclusions** (opt-in): a locked screen no longer loses the night.
-  The paths Time Machine cannot read are learned from the failed run, grouped
-  to the `Library` of each account plus `/private/var/folders`, and excluded
-  only for the next run; the backup publishes as *limited* and the original
-  exclusions are restored. Every write is verified by reading the preference
-  back, and a denied write is reported, never assumed.
-- **Full Disk Access probe**: writing Time Machine's exclusions is a protected
-  operation, so the daemon needs Full Disk Access once — the same protection
-  `sshd` is subject to. The app shows a red banner with a direct link when the
-  grant is missing, and clears it on its own once granted.
-- Italian and English UI.
+## Notes
+
+- the file list exists from this version on: earlier nights keep date, result
+  and duration only, because that data was never recorded;
+- the list is capped at the 5,000 largest entries of a night, so a deep
+  fallback run shows a truncated view (the counted totals stay exact);
+- the captured files exclude the paths the run skipped and the system volume.
 
 ## Install
 
-1. Download `TimeMachineScheduler-0.2.0.dmg` and open it.
+1. Download `TimeMachineScheduler-0.3.0.dmg` and open it.
 2. Drag **TimeMachineScheduler.app** into Applications.
 3. Open the app and click **Save schedule** (admin password required).
 4. If you enable "Exclude unreachable paths during the backup", grant Full Disk
