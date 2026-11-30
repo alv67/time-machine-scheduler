@@ -196,11 +196,21 @@ struct ContentView: View {
                         Spacer()
                         Text(recentResult(run))
                             .foregroundStyle(run.result == "success" ? Color.primary : Color.red)
+                        if run.result == "success", let bytes = run.bytesCopied {
+                            Text(byteText(bytes))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 84, alignment: .trailing)
+                        }
                     }
                     .font(.callout)
                 }
             }
         }
+    }
+
+    private func byteText(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
 
     private func recentResult(_ run: RunRecord) -> String {
