@@ -191,30 +191,35 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.recentRuns) { run in
-                    HStack {
+                    HStack(spacing: 8) {
                         Text(historyFormatter.string(from: run.date))
                         Spacer()
+                        Text(recentFiles(run))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 96, alignment: .trailing)
+                        Text(recentSize(run))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 84, alignment: .trailing)
                         Text(recentResult(run))
                             .foregroundStyle(run.result == "success" ? Color.primary : Color.red)
-                        if run.result == "success" {
-                            if let files = run.filesCopied {
-                                Text(L("history.files", files))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 90, alignment: .trailing)
-                            }
-                            if let bytes = run.bytesCopied {
-                                Text(byteText(bytes))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 84, alignment: .trailing)
-                            }
-                        }
+                            .frame(width: 200, alignment: .trailing)
                     }
                     .font(.callout)
                 }
             }
         }
+    }
+
+    private func recentFiles(_ run: RunRecord) -> String {
+        guard run.result == "success", let files = run.filesCopied else { return "" }
+        return L("history.files", files)
+    }
+
+    private func recentSize(_ run: RunRecord) -> String {
+        guard run.result == "success", let bytes = run.bytesCopied else { return "" }
+        return byteText(bytes)
     }
 
     private func byteText(_ bytes: Int) -> String {
