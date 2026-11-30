@@ -10,7 +10,7 @@ A macOS app to run Time Machine backups on specific days and times, instead of
 relying on the interval anchored to the last completed backup.
 
 [![Download DMG](https://img.shields.io/badge/download-DMG-blue?style=flat-square)](https://github.com/alv67/time-machine-scheduler/releases/latest)
-[![Version](https://img.shields.io/badge/version-0.2.0--rc1-blue?style=flat-square)](https://github.com/alv67/time-machine-scheduler/releases)
+[![Version](https://img.shields.io/badge/version-0.3.1-blue?style=flat-square)](https://github.com/alv67/time-machine-scheduler/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white&style=flat-square)](https://www.apple.com/macos/)
@@ -29,7 +29,7 @@ installed with `osascript` and admin privileges (approach A).
 <p align="center">
   <img src="docs/assets/screenshots/en/app.png" width="420" alt="Time Machine Scheduler — schedule, options and status">
   <br>
-  <sub><i>Schedule, options, last and next backup, and a readable log in one window.</i></sub>
+  <sub><i>Schedule, options, status and the last five backups in one window.</i></sub>
 </p>
 
 ## Features
@@ -38,9 +38,9 @@ installed with `osascript` and admin privileges (approach A).
 - **No idle sleep** — optional: keeps the Mac awake so the scheduled time is not missed, while the display can still sleep.
 - **Your destination** — reads the destination configured in Time Machine, local or network, and checks that it is reachable.
 - **No surprises** — skips on battery, prevents sleep during the backup and notifies you when it ends.
-- **No standby** — optional: the daemon keeps the Mac awake so the scheduled time is not missed, while the display can still sleep.
 - **Learned exclusions** — optional: after a failed run the paths Time Machine could not read are learned, grouped by folder and excluded only for the next run, then the original list is restored. The backup completes and is marked as limited.
-- **Status and logs** — phase, percentage, last backup and a readable log with automatic rotation.
+- **Backup history** — the last five runs in the main window with date, file count, size and result; a separate window lists every night with duration, bytes and files, the skipped paths, and the copied files as a tree with aggregated sizes.
+- **Status** — phase, percentage, last and next backup, destination and Time Machine state.
 - **Back up now** — start a backup outside the schedule without waiting for the next run.
 - **Clean restore** — removes daemon, script and logs and puts Time Machine back on the frequency you choose.
 - **Italian and English** — UI, help and About panel follow the system language.
@@ -190,6 +190,9 @@ Help and About.
   `Library` of every account plus `/private/var/folders`) for that run. The next
   complete run brings them back, but a restore from that snapshot does not have
   them.
+- The per-night file list exists from the first run after updating to 0.3.0:
+  earlier nights keep the date, result and duration only. Each night keeps the
+  5,000 heaviest entries (the counted totals stay exact) and the last 30 nights.
 - The Time Machine pane can show an old “latest backup” date: it reads a ledger
   inside Time Machine's preferences (`SnapshotDates`) that only Time Machine's own
   scheduler updates — backups started by this service publish fine but never touch
@@ -202,7 +205,12 @@ Help and About.
   (Apple Silicon).
 - The UI only needs to be open to use it: the daemon works on its own.
 - Menu bar icon/menu not included.
-- `tmutil listbackups` is not used: no Full Disk Access permission required.
+- `tmutil listbackups` is not used, and `tmutil compare` cannot compare two backups
+  here (the destination mounts are transient). Per-night file counts and sizes come
+  from Time Machine's own progress during the run.
+- Full Disk Access is required by the learned-exclusions option only, to write
+  Time Machine's `SkipPaths`: without it the run is aborted and the app shows a red
+  banner. Everything else works without it.
 
 ## Release
 
@@ -210,8 +218,8 @@ Help and About.
 the ZIP and `SHA256SUMS.txt`. A public release is created with a tag:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.3.1
+git push origin v0.3.1
 ```
 
 The `.github/workflows/release.yml` workflow runs the tests, builds the artifacts
@@ -225,9 +233,9 @@ later, pointing at the release DMG.
 <details>
 <summary><b>Release flow and website</b></summary>
 
-Flow: development on `develop`, preparation on `release/0.1.0`, pull request to
+Flow: development on `develop`, preparation on `release/X.Y.Z`, pull request to
 `main` when the release is ready, merge to `main` → GitHub Pages deployment, tag
-`v0.1.0` → GitHub release.
+`vX.Y.Z` → GitHub release.
 
 The project page lives in `docs/` (Italian in `docs/index.html`, English in
 `docs/en/index.html`) and is published by `.github/workflows/pages.yml` when `main`
@@ -362,9 +370,10 @@ the Time Machine `RESULT` when it can be read (`80` = `BACKUP_FAILED_DEVICE_LOCK
 which means the session was locked).
 
 Verification of a night: the log says `end: success` and the newest
-`SnapshotDates` entry is from that night. A locked session gives
-`end: failed device locked (RESULT 80)`; a problem with the destination gives a
-different or unreadable `RESULT` and shows up as `failed` anyway.
+`SnapshotDates` entry is from that night. With learned exclusions on, a locked
+session gives `end: success duration=… (attempt N, limited: 5 exclusions)`; with the
+option off it gives `end: failed device locked (RESULT 80)`. A problem with the
+destination gives a different or unreadable `RESULT` and shows up as `failed` anyway.
 
 Reproduction of the locked-session failure: lock the screen (Ctrl+Cmd+Q) and run
 

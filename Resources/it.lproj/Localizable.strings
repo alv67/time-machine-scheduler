@@ -113,20 +113,28 @@
 "help.subtitle" = "Pianificazione dei backup di Time Machine";
 
 "help.schedule.title" = "Pianificazione";
-"help.schedule.1" = "Scegli l'ora di avvio e i giorni, poi premi «Salva pianificazione». L'installazione del daemon richiede la password di amministratore.";
-"help.schedule.2" = "Se Time Machine ha una frequenza automatica attiva, il banner in alto apre le Impostazioni di Sistema: scegli «Manualmente» per evitare backup doppi.";
+"help.schedule.1" = "«Pianificazione attiva» accende o spegne il servizio: da spenta la configurazione resta salvata, ma non parte nessun backup pianificato.";
+"help.schedule.2" = "Scegli l'ora di avvio e i giorni, poi premi «Salva pianificazione». L'installazione del daemon richiede la password di amministratore.";
+"help.schedule.3" = "Se Time Machine ha una frequenza automatica attiva, il banner in alto apre le Impostazioni di Sistema: scegli «Manualmente» per evitare backup doppi.";
 
 "help.options.title" = "Opzioni";
 "help.options.1" = "«Avvia solo se la destinazione è raggiungibile» controlla l'host della destinazione configurata in Time Machine (letta da tmutil), non un indirizzo fisso.";
-"help.options.2" = "«Impedisci il sonno» usa caffeinate -i durante il backup.";
+"help.options.2" = "«Impedisci il sonno durante il backup» usa caffeinate -i durante il backup.";
 "help.options.3" = "«Salta se il Mac è a batteria» evita il backup quando il Mac non è collegato alla corrente.";
 "help.options.4" = "«Notifica a fine backup» mostra una notifica di sistema.";
 "help.options.5" = "«Impedisci lo stand-by del Mac» tiene sveglio il Mac finché il servizio è attivo (lo schermo può comunque spegnersi). Serve quando il Mac sarebbe addormentato all'orario pianificato; aprire il coperchio o collegare un display non cambia nulla e un Mac spento non può essere acceso da nessuna pianificazione.";
-"help.options.6" = "«Escludi i percorsi irraggiungibili durante il backup» impara dal run fallito quali percorsi Time Machine non è riuscito a leggere, li accorpa per cartella e li esclude solo per il run successivo, ripristinando la lista alla fine. Il backup chiude e viene segnato come limitato.";
+"help.options.6" = "«Escludi i percorsi irraggiungibili durante il backup» impara dal run fallito quali percorsi Time Machine non è riuscito a leggere, li accorpa per cartella e li esclude solo per il run successivo, ripristinando la lista alla fine. Il backup chiude e viene segnato come limitato. Per scrivere le esclusioni il daemon ha bisogno dell'Accesso completo al disco: senza, il run viene annullato e l'app lo segnala con un banner.";
 
-"help.backup.title" = "Backup e log";
+"help.backup.title" = "Backup, log e cronologia";
 "help.backup.1" = "«Backup ora» avvia subito un backup fuori pianificazione.";
-"help.backup.2" = "Il log mostra gli ultimi 200 eventi e ruota automaticamente a 1 MB (3 file).";
+"help.backup.2" = "«Apri log» apre il registro in una finestra separata: mostra gli ultimi 200 eventi e ruota automaticamente a 1 MB (3 file).";
+"help.backup.3" = "«Ultimi backup» nella finestra principale mostra gli ultimi cinque run con numero di file, dimensione e stato. Le notti registrate prima della 0.3.0 non hanno file né dimensione: le colonne restano vuote, la posizione no.";
+"help.backup.4" = "«Cronologia» apre una finestra ridimensionabile con tutte le notti a sinistra e i dettagli a destra: durata, byte copiati, file e i percorsi esclusi in quel run.";
+"help.backup.5" = "I file copiati si vedono come albero, chiuso all'apertura: ogni cartella mostra il totale aggregato. L'elenco esiste dal primo run successivo all'aggiornamento alla 0.3.0, tiene le ultime 30 notti e al massimo le 5.000 voci più pesanti di ogni notte.";
+
+"help.status.title" = "Stato";
+"help.status.1" = "«Ultimo backup», «Prossimo backup», «Destinazione» e «Stato Time Machine» sono letti dalla destinazione e da Time Machine, non da un registro interno: se la destinazione non è raggiungibile il dato resta quello dell'ultimo run.";
+"help.status.2" = "La casella di Time Machine può mostrare una data vecchia come «ultimo backup»: quel dato lo aggiorna solo lo scheduler di Time Machine, non un backup avviato da questo servizio. La destinazione e questa app mostrano la cronologia reale.";
 
 "help.restore.title" = "Ripristino";
 "help.restore.1" = "«Ripristina…» rimuove daemon, script e log e riporta Time Machine alla frequenza scelta. Se macOS non applica la modifica, l'app apre le Impostazioni e lo segnala.";
@@ -135,7 +143,7 @@
 "help.limits.1" = "Un Mac spento non può essere acceso da nessuna pianificazione (Apple Silicon).";
 "help.limits.2" = "caffeinate non impedisce il sonno con il coperchio chiuso.";
 "help.limits.3" = "La finestra dell'app può essere chiusa: il daemon continua a funzionare.";
-"help.limits.4" = "All'orario previsto il Mac deve essere sveglio e la sessione sbloccata: a dispositivo bloccato Time Machine non legge alcuni file di ogni utente. Lo schermo può essere spento, la sessione no.";
+"help.limits.4" = "All'orario previsto il Mac deve essere sveglio: a sessione bloccata Time Machine non legge alcuni file di ogni utente. Con «Escludi i percorsi irraggiungibili» il backup completa lo stesso, escludendo quei percorsi per quel run e segnandosi come limitato; senza l'opzione il run fallisce. Lo schermo può essere spento, la sessione no.";
 "help.limits.5" = "Se il Mac è spento o in sleep all'orario previsto il backup non viene recuperato al risveglio: si aspetta il prossimo orario pianificato.";
 "help.limits.6" = "Se all'orario previsto non c'è nessun utente loggato, il backup viene saltato e segnalato al login successivo.";
 

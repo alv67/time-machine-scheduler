@@ -21,6 +21,7 @@ struct HelpView: View {
                 section("help.schedule.title", [
                     "help.schedule.1",
                     "help.schedule.2",
+                    "help.schedule.3",
                 ])
 
                 section("help.options.title", [
@@ -35,6 +36,14 @@ struct HelpView: View {
                 section("help.backup.title", [
                     "help.backup.1",
                     "help.backup.2",
+                    "help.backup.3",
+                    "help.backup.4",
+                    "help.backup.5",
+                ])
+
+                section("help.status.title", [
+                    "help.status.1",
+                    "help.status.2",
                 ])
 
                 section("help.restore.title", [

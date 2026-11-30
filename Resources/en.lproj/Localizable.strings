@@ -113,20 +113,28 @@
 "help.subtitle" = "Scheduling Time Machine backups";
 
 "help.schedule.title" = "Scheduling";
-"help.schedule.1" = "Choose the start time and weekdays, then click “Save schedule”. Installing the daemon requires the administrator password.";
-"help.schedule.2" = "If Time Machine has an automatic schedule enabled, the banner at the top opens System Settings: choose “Manually” to avoid duplicate backups.";
+"help.schedule.1" = "“Schedule enabled” turns the service on or off: when it is off the configuration is kept, but no scheduled backup runs.";
+"help.schedule.2" = "Choose the start time and weekdays, then click “Save schedule”. Installing the daemon requires the administrator password.";
+"help.schedule.3" = "If Time Machine has an automatic schedule enabled, the banner at the top opens System Settings: choose “Manually” to avoid duplicate backups.";
 
 "help.options.title" = "Options";
 "help.options.1" = "“Start only if the destination is reachable” checks the host of the destination configured in Time Machine (read via tmutil), not a fixed address.";
-"help.options.2" = "“Prevent sleep” uses caffeinate -i during the backup.";
+"help.options.2" = "“Prevent sleep during the backup” uses caffeinate -i while the backup runs.";
 "help.options.3" = "“Skip when the Mac is on battery” avoids backups while the Mac is not connected to power.";
 "help.options.4" = "“Notify when backup ends” shows a system notification.";
 "help.options.5" = "“Prevent the Mac from going to sleep” keeps the Mac awake while the service is active (the display can still sleep). Use it when the Mac would otherwise be asleep at the scheduled time; opening the lid or an external display changes nothing, a Mac that is off cannot be woken by any schedule.";
-"help.options.6" = "“Exclude unreachable paths during the backup” learns from a failed run which paths Time Machine could not read, groups them by folder and excludes them only for the next run, restoring the list at the end. The backup then completes and is marked as limited.";
+"help.options.6" = "“Exclude unreachable paths during the backup” learns from a failed run which paths Time Machine could not read, groups them by folder and excludes them only for the next run, restoring the list at the end. The backup then completes and is marked as limited. Writing the exclusions needs Full Disk Access for the daemon: without it the run is aborted and the app shows a banner.";
 
-"help.backup.title" = "Backup and log";
+"help.backup.title" = "Backup, log and history";
 "help.backup.1" = "“Back up now” starts a backup immediately, outside the schedule.";
-"help.backup.2" = "The log shows the last 200 events and rotates automatically at 1 MB (3 files).";
+"help.backup.2" = "“Open log” opens the log in a separate window: it shows the last 200 events and rotates automatically at 1 MB (3 files).";
+"help.backup.3" = "“Recent backups” in the main window shows the last five runs with file count, size and status. Nights recorded before 0.3.0 have no files or size: the cells stay empty, the position does not.";
+"help.backup.4" = "“History” opens a resizable window with every night on the left and the details on the right: duration, bytes copied, files and the paths excluded in that run.";
+"help.backup.5" = "The copied files appear as a tree, collapsed when opened: every folder shows its aggregated total. The list starts with the first run after updating to 0.3.0, keeps the last 30 nights and at most the 5,000 heaviest entries of each night.";
+
+"help.status.title" = "Status";
+"help.status.1" = "“Last backup”, “Next backup”, “Destination” and “Time Machine status” are read from the destination and from Time Machine, not from an internal log: if the destination is unreachable the value stays the one from the last run.";
+"help.status.2" = "The Time Machine pane can show an old date as “latest backup”: only Time Machine's own scheduler updates that value, not a backup started by this service. The destination and this app show the real history.";
 
 "help.restore.title" = "Restore";
 "help.restore.1" = "“Restore…” removes the daemon, script and log and returns Time Machine to the selected frequency. If macOS does not apply the change, the app opens Settings and reports it.";
@@ -135,7 +143,7 @@
 "help.limits.1" = "A powered-off Mac cannot be woken by any schedule (Apple Silicon).";
 "help.limits.2" = "caffeinate does not prevent sleep with the lid closed.";
 "help.limits.3" = "The app window can be closed: the daemon keeps running.";
-"help.limits.4" = "At the scheduled time the Mac must be awake and the session unlocked: with the device locked Time Machine cannot read some files of every account. The display can be off, the session cannot be locked.";
+"help.limits.4" = "At the scheduled time the Mac must be awake: with the session locked Time Machine cannot read some files of every account. With “Exclude unreachable paths” the backup completes anyway, excluding those paths for that run and marking itself as limited; without the option the run fails. The display can be off, the session cannot be locked.";
 "help.limits.5" = "If the Mac is off or asleep at the scheduled time the backup is not caught up on wake: it waits for the next scheduled time.";
 "help.limits.6" = "If nobody is logged in at the scheduled time, the backup is skipped and reported at the next login.";
 
