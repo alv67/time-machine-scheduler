@@ -20,6 +20,12 @@
 "history.files" = "%d files";
 "history.limited" = "%d excluded";
 
+"recent.title" = "Last backups";
+"recent.complete" = "Complete";
+"recent.limited" = "Completed with excluded paths";
+"recent.failed" = "Not successful";
+"recent.none" = "No backups recorded yet.";
+
 "schedule.enabled" = "Schedule enabled";
 "schedule.time" = "Start time";
 

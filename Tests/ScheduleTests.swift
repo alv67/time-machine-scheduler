@@ -95,6 +95,24 @@ struct ScheduleTests {
         assert(ScheduleLogic.parseEndLine(failedLine)?.limited == 0)
         assert(ScheduleLogic.parseEndLine("2026-11-30 03:00:06 session: locked") == nil)
 
+        // albero dei file: le cartelle valgono la somma dei figli, ordine per dimensione
+        let tree = FileTree.build(from: [
+            (bytes: 100, path: "/Users/a/Library/x.db"),
+            (bytes: 50, path: "/Users/a/Library/y.db"),
+            (bytes: 10, path: "/Users/b/z.txt"),
+        ])
+        assert(tree.name == "/" && tree.size == 160)
+        assert(tree.children?.map(\.name) == ["Users"])
+        let users = tree.children?.first
+        assert(users?.size == 160 && users?.children?.count == 2)
+        assert(users?.children?.map(\.name) == ["a", "b"])
+        let userA = users?.children?.first
+        assert(userA?.size == 150)
+        assert(userA?.children?.first?.name == "Library")
+        assert(userA?.children?.first?.size == 150)
+        assert(userA?.children?.first?.children?.first?.size == 100)
+        assert(userA?.children?.first?.children?.first?.children == nil)
+
         // config.json scritto prima di keepAwake: manca la chiave, il resto resta
         let legacy = """
         {"enabled":true,"hour":3,"minute":30,"weekdays":[2],"requireDestination":false,

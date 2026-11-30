@@ -33,7 +33,7 @@ struct ContentView: View {
             statusSection
 
             Divider()
-            logSection
+            recentSection
 
             actionBar
         }
@@ -55,7 +55,6 @@ struct ContentView: View {
         } message: {
             Text("restore.message")
         }
-        .sheet(isPresented: $model.showHistory) { historySheet }
     }
 
     private var header: some View {
@@ -161,40 +160,12 @@ struct ContentView: View {
         }
     }
 
-    private var logSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("log.title")
-                .font(.headline)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    if model.logLines.isEmpty {
-                        Text("log.empty")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(Array(model.logLines.enumerated()), id: \.offset) { _, line in
-                            Text(line)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(logColor(line))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                .padding(6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(height: 130)
-            .frame(maxWidth: .infinity)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-        }
-    }
-
     private var actionBar: some View {
         HStack {
             Button("button.backupNow") { model.backupNow() }
                 .disabled(model.tmStatus.running || model.busy)
             Button("button.openLog") { model.openLog() }
-            Button("history.button") { model.openHistory() }
+            Button("history.button") { HistoryWindowController.shared.show() }
             Spacer()
             Button("button.restore") { model.showRestoreDialog = true }
                 .disabled(model.busy)
@@ -211,113 +182,30 @@ struct ContentView: View {
         )
     }
 
-    private var historySheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("history.title").font(.headline)
-                Spacer()
-                Button("history.close") { model.showHistory = false }
-            }
-            if model.runHistory.isEmpty {
-                Text("history.empty").foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    List(model.runHistory, selection: historySelection) { run in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(historyFormatter.string(from: run.date))
-                                .font(.callout)
-                            Text(historySummary(run))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .tag(run.id)
-                    }
-                    .frame(width: 320)
-                    historyDetail
-                }
-            }
-        }
-        .padding(16)
-        .frame(width: 800, height: 500)
-    }
-
-    private var historySelection: Binding<Date?> {
-        Binding(
-            get: { model.historySelection?.id },
-            set: { id in
-                guard let id, let run = model.runHistory.first(where: { $0.id == id }) else { return }
-                model.selectRun(run)
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var historyDetail: some View {
-        if let run = model.historySelection {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(historySummary(run))
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("recent.title").font(.headline)
+            if model.recentRuns.isEmpty {
+                Text("recent.none")
                     .font(.callout)
-                    .textSelection(.enabled)
-                if let excluded = run.excluded, !excluded.isEmpty {
-                    Text("history.skipped").font(.caption.bold())
-                    ForEach(excluded, id: \.self) { path in
-                        Text(path)
-                            .font(.system(size: 10, design: .monospaced))
-                            .textSelection(.enabled)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.recentRuns) { run in
+                    HStack {
+                        Text(historyFormatter.string(from: run.date))
+                        Spacer()
+                        Text(recentResult(run))
+                            .foregroundStyle(run.result == "success" ? Color.primary : Color.red)
                     }
-                }
-                Divider()
-                if model.historyFiles.isEmpty {
-                    Text("history.files.empty")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(Array(model.historyFiles.enumerated()), id: \.offset) { _, file in
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(byteText(file.bytes))
-                                        .frame(width: 72, alignment: .trailing)
-                                    Text(file.path)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                        .textSelection(.enabled)
-                                }
-                                .font(.system(size: 10, design: .monospaced))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    .font(.callout)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text("history.select")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
-    private func historySummary(_ run: RunRecord) -> String {
-        var text = L(run.result == "success" ? "lastRun.success" : "lastRun.failed")
-        if let duration = run.durationSeconds {
-            text += duration >= 60 ? L("lastRun.minutes", duration / 60) : L("lastRun.seconds", duration)
-        }
-        if let bytes = run.bytesCopied {
-            text += " · " + byteText(bytes)
-        }
-        if let files = run.filesCopied {
-            text += " · " + L("history.files", files)
-        }
-        if run.limited == true, let count = run.excluded?.count {
-            text += " · " + L("history.limited", count)
-        }
-        return text
-    }
-
-    private func byteText(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    private func recentResult(_ run: RunRecord) -> String {
+        guard run.result == "success" else { return L("recent.failed") }
+        return run.limited == true ? L("recent.limited") : L("recent.complete")
     }
 
     private var hourBinding: Binding<Date> {
@@ -361,12 +249,5 @@ struct ContentView: View {
                 .gridColumnAlignment(.leading)
             Text(value)
         }
-    }
-
-    private func logColor(_ line: String) -> Color {
-        if line.contains("end: success") { return .green }
-        if line.contains("end: failed") { return .red }
-        if line.contains("skip:") { return .orange }
-        return .primary
     }
 }

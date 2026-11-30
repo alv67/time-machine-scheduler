@@ -84,7 +84,7 @@ $(APP): App/*.swift Info.plist Daemon/tmscheduler-run.sh $(DAEMON) $(ICON_ICNS) 
 test:
 	mkdir -p $(BUILD)
 	swiftc -parse-as-library -target $(HOST_ARCH)-apple-macos$(MACOS_MIN) -sdk $(SDK) \
-		App/Schedule.swift Tests/ScheduleTests.swift -o $(BUILD)/schedule-tests
+		App/Schedule.swift App/FileTree.swift Tests/ScheduleTests.swift -o $(BUILD)/schedule-tests
 	./$(BUILD)/schedule-tests
 
 run: app

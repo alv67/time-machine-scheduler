@@ -23,7 +23,6 @@ final class SchedulerModel: ObservableObject {
     @Published var config = ScheduleConfig()
     @Published var tmStatus = TMStatus()
     @Published var lastRun: LastRun?
-    @Published var logLines: [String] = []
     @Published var tmAutoBackup = false
     @Published var tmInterval: Int?
     @Published var destination: TMDestination?
@@ -33,9 +32,10 @@ final class SchedulerModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var fdaState: FDAState?
     @Published var runHistory: [RunRecord] = []
-    @Published var showHistory = false
+    @Published var recentRuns: [RunRecord] = []
     @Published var historySelection: RunRecord?
     @Published var historyFiles: [(bytes: Int, path: String)] = []
+    @Published var historyTree: FileNode?
 
     init() {
         load()
@@ -57,7 +57,7 @@ final class SchedulerModel: ObservableObject {
         destination = TMController.destination()
         lastRun = TMController.lastRun()
         fdaState = TMController.fdaState()
-        logLines = TMController.logTail()
+        recentRuns = Array(TMController.runHistory(includeRotatedLogs: false).prefix(5))
         installed = FileManager.default.fileExists(atPath: Paths.plist)
     }
 
@@ -74,20 +74,24 @@ final class SchedulerModel: ObservableObject {
         }
     }
 
-    func openHistory() {
+    func loadHistory() {
         runHistory = TMController.runHistory()
-        if let first = runHistory.first {
+        if let selection = historySelection,
+           let fresh = runHistory.first(where: { $0.id == selection.id }) {
+            selectRun(fresh)
+        } else if let first = runHistory.first {
             selectRun(first)
         } else {
             historySelection = nil
             historyFiles = []
+            historyTree = nil
         }
-        showHistory = true
     }
 
     func selectRun(_ run: RunRecord) {
         historySelection = run
         historyFiles = TMController.runDetail(for: run)
+        historyTree = historyFiles.isEmpty ? nil : FileTree.build(from: historyFiles)
     }
 
     func apply() {

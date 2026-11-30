@@ -100,8 +100,9 @@ enum TMController {
     }
 
     /// Cronologia delle notti: runs.jsonl, con le righe "end:" dei log come ripiego
-    /// per le notti precedenti all'archivio.
-    static func runHistory() -> [RunRecord] {
+    /// per le notti precedenti all'archivio. Il log principale basta per la finestra;
+    /// i ruotati servono solo quando si apre la cronologia completa.
+    static func runHistory(includeRotatedLogs: Bool = true) -> [RunRecord] {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var records: [Date: RunRecord] = [:]
@@ -115,7 +116,11 @@ enum TMController {
         }
         let stampFormatter = DateFormatter()
         stampFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        for file in [Paths.log, Paths.log + ".1", Paths.log + ".2", Paths.log + ".3"] {
+        var logs = [Paths.log]
+        if includeRotatedLogs {
+            logs += [Paths.log + ".1", Paths.log + ".2", Paths.log + ".3"]
+        }
+        for file in logs {
             guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { continue }
             for line in text.split(separator: "\n") {
                 guard let parsed = ScheduleLogic.parseEndLine(String(line)),
@@ -151,10 +156,6 @@ enum TMController {
         return files
     }
 
-    static func logTail(maxLines: Int = 200) -> [String] {
-        guard let text = try? String(contentsOfFile: Paths.log, encoding: .utf8) else { return [] }
-        return Array(text.split(separator: "\n", omittingEmptySubsequences: true).suffix(maxLines)).map(String.init)
-    }
 
     /// Avvia subito un backup senza bloccare la UI (il completamento si segue con status()).
     static func startBackupNow(preventSleep: Bool) throws {
