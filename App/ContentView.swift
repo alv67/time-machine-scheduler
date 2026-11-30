@@ -196,11 +196,19 @@ struct ContentView: View {
                         Spacer()
                         Text(recentResult(run))
                             .foregroundStyle(run.result == "success" ? Color.primary : Color.red)
-                        if run.result == "success", let bytes = run.bytesCopied {
-                            Text(byteText(bytes))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(width: 84, alignment: .trailing)
+                        if run.result == "success" {
+                            if let files = run.filesCopied {
+                                Text(L("history.files", files))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 90, alignment: .trailing)
+                            }
+                            if let bytes = run.bytesCopied {
+                                Text(byteText(bytes))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 84, alignment: .trailing)
+                            }
                         }
                     }
                     .font(.callout)
