@@ -17,6 +17,19 @@ struct FDAState: Codable, Equatable {
     var checked: Date
 }
 
+/// Una notte di backup: record scritto dal job in runs.jsonl e letto dall'app.
+struct RunRecord: Codable, Identifiable {
+    var date: Date
+    var result: String
+    var durationSeconds: Int?
+    var limited: Bool?
+    var excluded: [String]?
+    var bytesCopied: Int?
+    var filesCopied: Int?
+    var attempt: Int?
+    var id: Date { date }
+}
+
 /// Configurazione scritta dall'app e letta dal daemon.
 /// weekdays usa ISO-8601: 1 = lunedì … 7 = domenica.
 struct ScheduleConfig: Codable, Equatable {
@@ -64,6 +77,10 @@ enum Paths {
     static let log = supportDir + "/tmscheduler.log"
     /// Esito della sonda Full Disk Access del demone, letto dall'app.
     static let fdaState = supportDir + "/fda-state.json"
+    /// Cronologia delle notti scritte dal job, una riga JSON per run.
+    static let runs = supportDir + "/runs.jsonl"
+    /// Dettaglio dei file per run (`bytes<TAB>path`), uno per notte.
+    static let detailsDir = supportDir + "/details"
     /// Data del risveglio armato con pmset, per poterlo annullare alla disinstallazione.
     static let wakeState = supportDir + "/wake"
     static let daemon = "/usr/local/bin/tmscheduler-daemon"
@@ -141,6 +158,33 @@ enum ScheduleLogic {
     /// Un risveglio pmset può capitare ancora dentro la finestra: quel run si fa.
     static func isMissedSlot(at now: Date, slot: Date, grace: TimeInterval) -> Bool {
         now.timeIntervalSince(slot) >= grace
+    }
+
+    /// Riga "end:" del log del job → data, esito, durata e numero di esclusioni.
+    /// Usata per la cronologia delle notti precedenti all'archivio runs.jsonl.
+    static func parseEndLine(_ line: String) -> (stamp: String, result: String, seconds: Int, limited: Int)? {
+        // "2026-11-30 03:03:57 end: success duration=229s (attempt 1, limited: 5 exclusions)"
+        guard let endRange = line.range(of: " end: ") else { return nil }
+        let stamp = String(line[..<endRange.lowerBound])
+        guard stamp.count == 19 else { return nil }
+        let tail = line[endRange.upperBound...]
+        let result: String
+        if tail.hasPrefix("success") {
+            result = "success"
+        } else if tail.hasPrefix("failed") {
+            result = "failed"
+        } else {
+            return nil
+        }
+        var seconds = 0
+        if let range = tail.range(of: "duration=") {
+            seconds = Int(tail[range.upperBound...].prefix { $0.isNumber }) ?? 0
+        }
+        var limited = 0
+        if let range = tail.range(of: "limited: ") {
+            limited = Int(tail[range.upperBound...].prefix { $0.isNumber }) ?? 0
+        }
+        return (stamp, result, seconds, limited)
     }
 
     /// Host di una destinazione Time Machine; nil per destinazioni locali (file://).

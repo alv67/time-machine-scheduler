@@ -10,6 +10,16 @@
 "fda.hint" = "With the screen locked the backup cannot write its exclusions and fails. Add /usr/local/bin/tmscheduler-daemon in Full Disk Access.";
 "fda.button" = "Open Full Disk Access";
 
+"history.title" = "Backup history";
+"history.button" = "History";
+"history.close" = "Close";
+"history.empty" = "No runs recorded yet.";
+"history.select" = "Select a night.";
+"history.files.empty" = "No file list for this night. From the next run on, the copied files are recorded.";
+"history.skipped" = "Paths skipped for this night:";
+"history.files" = "%d files";
+"history.limited" = "%d excluded";
+
 "schedule.enabled" = "Schedule enabled";
 "schedule.time" = "Start time";
 

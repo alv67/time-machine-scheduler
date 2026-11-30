@@ -82,6 +82,19 @@ struct ScheduleTests {
         assert(ScheduleLogic.isMissedSlot(at: at(60), slot: slot, grace: 60))
         assert(ScheduleLogic.isMissedSlot(at: at(3600), slot: slot, grace: 60))
 
+        // cronologia: riga "end:" del log → data, esito, durata, esclusioni
+        let endLine = "2026-11-30 03:03:57 end: success duration=229s (attempt 1, limited: 5 exclusions)"
+        let parsedEnd = ScheduleLogic.parseEndLine(endLine)
+        assert(parsedEnd?.stamp == "2026-11-30 03:03:57")
+        assert(parsedEnd?.result == "success")
+        assert(parsedEnd?.seconds == 229)
+        assert(parsedEnd?.limited == 5)
+        let failedLine = "2026-11-21 03:10:15 end: failed device locked (RESULT 80) duration=608s (attempt 1, snapshot before='' after='')"
+        assert(ScheduleLogic.parseEndLine(failedLine)?.result == "failed")
+        assert(ScheduleLogic.parseEndLine(failedLine)?.seconds == 608)
+        assert(ScheduleLogic.parseEndLine(failedLine)?.limited == 0)
+        assert(ScheduleLogic.parseEndLine("2026-11-30 03:00:06 session: locked") == nil)
+
         // config.json scritto prima di keepAwake: manca la chiave, il resto resta
         let legacy = """
         {"enabled":true,"hour":3,"minute":30,"weekdays":[2],"requireDestination":false,

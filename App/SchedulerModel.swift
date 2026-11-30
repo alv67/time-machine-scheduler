@@ -32,6 +32,10 @@ final class SchedulerModel: ObservableObject {
     @Published var showRestoreDialog = false
     @Published var errorMessage: String?
     @Published var fdaState: FDAState?
+    @Published var runHistory: [RunRecord] = []
+    @Published var showHistory = false
+    @Published var historySelection: RunRecord?
+    @Published var historyFiles: [(bytes: Int, path: String)] = []
 
     init() {
         load()
@@ -68,6 +72,22 @@ final class SchedulerModel: ObservableObject {
         if !NSWorkspace.shared.open(url) {
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
         }
+    }
+
+    func openHistory() {
+        runHistory = TMController.runHistory()
+        if let first = runHistory.first {
+            selectRun(first)
+        } else {
+            historySelection = nil
+            historyFiles = []
+        }
+        showHistory = true
+    }
+
+    func selectRun(_ run: RunRecord) {
+        historySelection = run
+        historyFiles = TMController.runDetail(for: run)
     }
 
     func apply() {

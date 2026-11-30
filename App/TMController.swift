@@ -99,6 +99,58 @@ enum TMController {
         return try? decoder.decode(FDAState.self, from: data)
     }
 
+    /// Cronologia delle notti: runs.jsonl, con le righe "end:" dei log come ripiego
+    /// per le notti precedenti all'archivio.
+    static func runHistory() -> [RunRecord] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var records: [Date: RunRecord] = [:]
+        if let text = try? String(contentsOfFile: Paths.runs, encoding: .utf8) {
+            for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+                if let data = line.data(using: .utf8),
+                   let record = try? decoder.decode(RunRecord.self, from: data) {
+                    records[record.date] = record
+                }
+            }
+        }
+        let stampFormatter = DateFormatter()
+        stampFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        for file in [Paths.log, Paths.log + ".1", Paths.log + ".2", Paths.log + ".3"] {
+            guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { continue }
+            for line in text.split(separator: "\n") {
+                guard let parsed = ScheduleLogic.parseEndLine(String(line)),
+                      let date = stampFormatter.date(from: parsed.stamp),
+                      records[date] == nil else { continue }
+                records[date] = RunRecord(
+                    date: date,
+                    result: parsed.result,
+                    durationSeconds: parsed.seconds,
+                    limited: parsed.limited > 0 ? true : nil,
+                    excluded: nil,
+                    bytesCopied: nil,
+                    filesCopied: nil,
+                    attempt: nil
+                )
+            }
+        }
+        return records.values.sorted { $0.date > $1.date }
+    }
+
+    /// Dettaglio file di una notte: righe `bytes<TAB>path`, le più pesanti per prime.
+    static func runDetail(for run: RunRecord) -> [(bytes: Int, path: String)] {
+        let name = ISO8601DateFormatter().string(from: run.date)
+            .replacingOccurrences(of: ":", with: "-")
+        guard let text = try? String(contentsOfFile: Paths.detailsDir + "/" + name + ".txt", encoding: .utf8)
+        else { return [] }
+        var files: [(bytes: Int, path: String)] = []
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            guard parts.count == 2, let size = Int(parts[0]) else { continue }
+            files.append((size, String(parts[1])))
+        }
+        return files
+    }
+
     static func logTail(maxLines: Int = 200) -> [String] {
         guard let text = try? String(contentsOfFile: Paths.log, encoding: .utf8) else { return [] }
         return Array(text.split(separator: "\n", omittingEmptySubsequences: true).suffix(maxLines)).map(String.init)

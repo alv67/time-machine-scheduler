@@ -8,6 +8,8 @@ TM_PLIST="/Library/Preferences/com.apple.TimeMachine.plist"
 TEMP_EXCL="/Library/Application Support/TMScheduler/temporary-exclusions.txt"
 LEARNED_EXCL="/Library/Application Support/TMScheduler/exclusions-learned.txt"
 TM_DOMAIN="/Library/Preferences/com.apple.TimeMachine"
+RUNS="/Library/Application Support/TMScheduler/runs.jsonl"
+DETAILS="/Library/Application Support/TMScheduler/details"
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }
 
@@ -302,6 +304,10 @@ learn_from_failure() { # <data di inizio del run, formato di log show>
 rotate_log
 log "start"
 write_state running 0
+# Identificativo del run: data di inizio, usata per il record di cronologia e per il
+# nome del file di dettaglio (senza due punti, così i formati combaciano).
+RUN_ID_ISO="$(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ')"
+DETAIL_ID="${RUN_ID_ISO//:/-}"
 # L'esito si legge dalla destinazione, come fa backupd: il nome dell'ultimo backup
 # contiene data e ora locali (YYYY-MM-DD-HHMMSS) e non dipende dalle preferenze di
 # Time Machine, che durante il run vengono riscritte e risultano illeggibili.
@@ -343,11 +349,21 @@ session_state() {
 # Un tentativo di backup. Aggiorna ATTEMPT_OK, RC, DURATION, AFTER, AFTER_EPOCH e
 # gli estremi della finestra usata per riconoscere il successo.
 attempt_backup() {
-    local start before success_from found pid tries
+    local start before success_from found pid tries status_json pbytes pfiles
     start=$(/bin/date +%s)
     ATTEMPT_START="$(/bin/date -r "$start" '+%Y-%m-%d %H:%M:%S')"
     before="$(latest_snapshot)"
     success_from=$((start - 120))
+    COPIED_BYTES=""
+    COPIED_FILES=""
+    # Dettaglio dei file: fs_usage in modalità pathname segue backupd e registra i
+    # percorsi che legge dallo snapshot del run. Tetto a 50 MB. Se non parte, o non
+    # registra niente, il backup prosegue comunque.
+    local capture="$DETAILS/.capture-$$.log" fsu=""
+    /bin/mkdir -p "$DETAILS"
+    /usr/bin/fs_usage -w -f pathname backupd 2>/dev/null \
+        | /usr/bin/head -c 52428800 > "$capture" &
+    fsu=$!
     # Il successo si riconosce mentre il run è in corso, appena il backup compare: alla
     # fine la destinazione viene smontata e le letture non sono più affidabili.
     if [ "$PREVENT_SLEEP" = "true" ]; then
@@ -364,6 +380,12 @@ attempt_backup() {
                 ATTEMPT_OK=1
             fi
         fi
+        # Byte e file copiati secondo Time Machine: l'ultimo valore letto resta valido.
+        status_json="$(/usr/bin/tmutil status -X 2>/dev/null)"
+        pbytes="$(/usr/bin/printf '%s' "$status_json" | /usr/bin/plutil -extract Progress.bytes raw -o - - 2>/dev/null)"
+        pfiles="$(/usr/bin/printf '%s' "$status_json" | /usr/bin/plutil -extract Progress.files raw -o - - 2>/dev/null)"
+        case "$pbytes" in ''|*[!0-9]*) : ;; *) COPIED_BYTES="$pbytes" ;; esac
+        case "$pfiles" in ''|*[!0-9]*) : ;; *) COPIED_FILES="$pfiles" ;; esac
         /bin/sleep 10
     done
     wait "$pid"
@@ -381,9 +403,65 @@ attempt_backup() {
     if [ "${AFTER_EPOCH:-0}" -ge "$success_from" ]; then
         ATTEMPT_OK=1
     fi
+    # La registrazione si chiude col run.
+    if [ -n "$fsu" ]; then
+        /bin/kill "$fsu" 2>/dev/null || true
+        wait "$fsu" 2>/dev/null
+    fi
+    if [ -s "$capture" ]; then
+        build_details "$DETAIL_ID" "$capture" || log "detail: no readable files in the capture"
+    else
+        log "detail: capture empty, run unaffected"
+    fi
+    /bin/rm -f "$capture"
     BEFORE="$before"
     SUCCESS_FROM="$success_from"
     DURATION=$(( $(/bin/date +%s) - start ))
+}
+
+# Dal log di fs_usage (modalità pathname) estrae i file letti dallo snapshot del run e
+# ne prende le dimensioni dal filesystem. Tetto: le 5000 voci più grandi.
+build_details() { # <run id> <capture> → 0 se qualcosa è stato scritto
+    local id="$1" tmp="$DETAILS/.$1.tmp" p info
+    /bin/mkdir -p "$DETAILS"
+    /usr/bin/sed -n \
+        -e 's/[[:space:]]*$//' \
+        -e 's#^.*com\.apple\.TimeMachine\.localsnapshots/Backups\.backupdb/[^/]*/[0-9][0-9-]*/Data/\(.*\)$#\1#p' \
+        "$2" \
+        | /usr/bin/sort -u > "$tmp.paths"
+    [ -s "$tmp.paths" ] || { /bin/rm -f "$tmp.paths"; return 1; }
+    : > "$tmp"
+    while IFS= read -r p; do
+        info="$(/usr/bin/stat -f '%z %HT' "/$p" 2>/dev/null)" || continue
+        # Solo file regolari: le cartelle aperte dal copiatore non sono contenuto.
+        set -- $info
+        [ "${2:-}" = "Regular" ] || continue
+        /usr/bin/printf '%s\t%s\n' "$1" "/$p" >> "$tmp"
+    done < "$tmp.paths"
+    /bin/rm -f "$tmp.paths"
+    [ -s "$tmp" ] || { /bin/rm -f "$tmp"; return 1; }
+    /usr/bin/sort -rn "$tmp" | /usr/bin/head -5000 > "$DETAILS/$id.txt"
+    /bin/rm -f "$tmp"
+    # Si tengono gli ultimi 30 dettagli.
+    /usr/bin/ls -1t "$DETAILS" 2>/dev/null | /usr/bin/tail -n +31 | while IFS= read -r old; do
+        /bin/rm -f "$DETAILS/$old"
+    done
+    return 0
+}
+
+# Una riga per notte in runs.jsonl: esito, numeri e percorsi esclusi. Il dettaglio dei
+# file sta in details/<run-id>.txt, derivato dalla data del run.
+record_run() { # <result> <duration> <attempt>
+    local result="$1" duration="$2" attempt="$3" extra=""
+    if [ -n "${EXCLUDED_PATHS_JSON:-}" ]; then
+        extra=",\"limited\":true,\"excluded\":[${EXCLUDED_PATHS_JSON}]"
+    fi
+    case "${COPIED_BYTES:-}" in ''|*[!0-9]*) : ;; *) extra="$extra,\"bytesCopied\":$COPIED_BYTES" ;; esac
+    case "${COPIED_FILES:-}" in ''|*[!0-9]*) : ;; *) extra="$extra,\"filesCopied\":$COPIED_FILES" ;; esac
+    /usr/bin/printf '{"date":"%s","result":"%s","durationSeconds":%s,"attempt":%s%s}\n' \
+        "$RUN_ID_ISO" "$result" "$duration" "$attempt" "$extra" >> "$RUNS"
+    # La cronologia è minuscola: si tengono le ultime 500 notti.
+    /usr/bin/tail -n 500 "$RUNS" > "$RUNS.tmp" 2>/dev/null && /bin/mv -f "$RUNS.tmp" "$RUNS"
 }
 
 SESSION="$(session_state)"
@@ -399,6 +477,12 @@ while :; do
 
     attempt_backup
 
+    # I percorsi esclusi servono al record: catturati prima che il ripristino tolga il file.
+    EXCLUDED_PATHS_JSON=""
+    if [ -f "$TEMP_EXCL" ]; then
+        EXCLUDED_PATHS_JSON="$(/usr/bin/awk '{ gsub(/"/, "\\\""); printf "%s\"%s\"", sep, $0; sep="," }' "$TEMP_EXCL")"
+    fi
+
     if [ -f "$TEMP_EXCL" ]; then
         if restore_exclusions "$TEMP_EXCL"; then
             log "exclusions: restored"
@@ -409,6 +493,7 @@ while :; do
 
     if [ "$ATTEMPT_OK" = "1" ]; then
         write_state success "$DURATION" "$EXCLUDED"
+        record_run success "$DURATION" "$ATTEMPT"
         if [ "$EXCLUDED" -gt 0 ]; then
             log "end: success duration=${DURATION}s (attempt $ATTEMPT, limited: $EXCLUDED exclusions)"
             [ "$DO_NOTIFY" = "true" ] && notify "Limited backup completed ($EXCLUDED excluded paths)"
@@ -445,5 +530,6 @@ while :; do
     fi
 
     [ "$DO_NOTIFY" = "true" ] && notify "Backup failed: $REASON"
+    record_run failed "$DURATION" "$ATTEMPT"
     break
 done
