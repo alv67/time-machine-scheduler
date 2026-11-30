@@ -190,6 +190,11 @@ Help and About.
   `Library` of every account plus `/private/var/folders`) for that run. The next
   complete run brings them back, but a restore from that snapshot does not have
   them.
+- The Time Machine pane can show an old “latest backup” date: it reads a ledger
+  inside Time Machine's preferences (`SnapshotDates`) that only Time Machine's own
+  scheduler updates — backups started by this service publish fine but never touch
+  it (verified over eight consecutive nights). The destination, the Time Machine
+  restore UI and this app all show the real history.
 - "Prevent the Mac from going to sleep" keeps the Mac awake for as long as the
   service is active: more power and heat, and the battery drains on battery
   power. The display can still sleep. A Mac with the lid closed and no external
